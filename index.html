@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="theme-color" content="#0d1326">
+    <link rel="icon" href="data:,">
+    <title>Subway Cash</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@700;800;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="./style.css">
+    <script type="importmap">
+    {
+        "imports": {
+            "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+            "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+        }
+    }
+    </script>
+</head>
+<body>
+    <div id="game-container">
+        <canvas id="game-canvas"></canvas>
+
+        <!-- Loading Screen -->
+        <div id="loading-screen">
+            <div class="loader-card">
+                <div class="subway-logo small-logo">
+                    <div class="logo-top">SUBWAY</div>
+                    <div class="logo-bottom">CASH</div>
+                </div>
+                <div class="loader-bar-wrap">
+                    <div id="loader-bar" class="loader-bar"></div>
+                </div>
+                <div id="loader-text" class="loader-text">Загрузка 3D моделей... 0%</div>
+            </div>
+        </div>
+
+        <!-- Top HUD (visible in both menu and gameplay) -->
+        <div id="hud" class="hidden">
+            <div class="hud-top">
+                <div class="hud-stats">
+                    <div class="stat-pill gold-pill">
+                        <span class="stat-label">🏆 РЕКОРД</span>
+                        <span id="best-balance" class="stat-val">0 ₽</span>
+                    </div>
+                    <div id="distance-pill" class="stat-pill hidden">
+                        <span class="stat-label">ДИСТ.</span>
+                        <span id="distance-val" class="stat-val">0 м</span>
+                    </div>
+                </div>
+                <div class="hud-actions">
+                    <button id="mute-btn" class="icon-btn" aria-label="Звук">🔊</button>
+                </div>
+            </div>
+
+            <div id="powerups-bar" class="powerups-bar"></div>
+        </div>
+
+        <!-- Floating Balance above Runner -->
+        <div id="runner-balance-wrap" class="hidden">
+            <div id="runner-balance" class="runner-balance">
+                <span id="score">0</span><span class="currency-badge">₽</span>
+            </div>
+            <div id="multiplier-badge" class="multiplier-badge hidden">2X АКТИВЕН</div>
+        </div>
+
+        <!-- Floating Delta Popups (+100, -1500, 2X, ÷2) -->
+        <div id="popups-layer"></div>
+
+        <!-- Damage / Bonus Screen Flash -->
+        <div id="screen-flash"></div>
+
+        <!-- Bottom-Left Guard Danger Meter -->
+        <div id="guard-meter" class="hidden">
+            <div class="guard-icon">👮</div>
+            <div class="guard-bar-bg">
+                <div id="guard-bar-fill" class="guard-bar-fill"></div>
+            </div>
+        </div>
+
+        <!-- Original Subway Surfers-style Open 3D Main Menu -->
+        <div id="start-screen" class="menu-overlay hidden">
+            <div class="menu-header">
+                <div class="subway-logo">
+                    <div class="logo-top">SUBWAY</div>
+                    <div class="logo-bottom">CASH</div>
+                </div>
+                <div class="logo-sub">БОНУСЫ И МИНУСЫ НА РЕЛЬСАХ</div>
+            </div>
+
+            <div class="menu-footer">
+                <div class="arcade-chips">
+                    <span class="chip good">+100..+1K</span>
+                    <span class="chip gold">2X ★</span>
+                    <span class="chip bad">-500..-5K</span>
+                    <span class="chip bad">÷2</span>
+                </div>
+                <button id="start-btn" class="arcade-play-btn">
+                    <span>ИГРАТЬ</span>
+                </button>
+                <div class="tap-hint">Веди пальцем по экрану: ◀ ▶ линия · ▲ прыжок · ▼ подкат</div>
+            </div>
+        </div>
+
+        <!-- Game Over Overlay -->
+        <div id="game-over-screen" class="overlay hidden">
+            <div class="menu-card gameover-card">
+                <div id="gameover-reason" class="gameover-tag">ПОЙМАН ОХРАННИКОМ</div>
+                <h2 id="gameover-title">ЗАБЕГ ОКОНЧЕН!</h2>
+                <div class="result-box">
+                    <div class="result-row">
+                        <span>Итоговый баланс</span>
+                        <strong id="final-score" class="green-txt">0 ₽</strong>
+                    </div>
+                    <div class="result-row">
+                        <span>Макс. баланс за забег</span>
+                        <strong id="peak-score" class="gold-txt">0 ₽</strong>
+                    </div>
+                    <div class="result-row">
+                        <span>Пройдено</span>
+                        <strong id="final-distance">0 м</strong>
+                    </div>
+                </div>
+                <button id="restart-btn" class="arcade-play-btn"><span>ЕЩЁ РАЗ</span></button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        if (window.location.protocol === 'file:') {
+            document.addEventListener('DOMContentLoaded', () => {
+                const t = document.getElementById('loader-text');
+                const b = document.getElementById('loader-bar');
+                if (b) b.style.width = '100%';
+                if (t) {
+                    t.innerHTML = 'Браузер блокирует 3D-модели при открытии <b>index.html</b> напрямую (file://).<br><br>Откройте игру через <b>ЗАПУСТИТЬ_ИГРУ.bat</b> или загрузите папку на <b>GitHub Pages</b>.';
+                    t.style.color = '#ffd43b';
+                }
+            });
+        }
+    </script>
+    <script type="module" src="./game.js"></script>
+</body>
+</html>
